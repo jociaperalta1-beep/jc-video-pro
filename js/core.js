@@ -66,22 +66,35 @@ const LS = {
 
 export const DEFAULT_PRICES = { premium: 3.99, pro: 6.99, annual: 49.99 };
 
+// El plan NO se guarda como dato editable: sale solo de una licencia verificada con el servidor
+// (ver js/license.js, que es el único que llama a setPlan).
+let currentPlan = "free";
+try { localStorage.removeItem(LS.plan); localStorage.removeItem(LS.prices); } catch { /* ignore */ }
+
 export function getPlan() {
-  try { return localStorage.getItem(LS.plan) || "free"; } catch { return "free"; }
+  return currentPlan;
 }
 export function setPlan(plan) {
-  try { localStorage.setItem(LS.plan, plan); } catch { /* ignore */ }
-  emit("premium", plan);
+  const next = plan === "premium" || plan === "pro" ? plan : "free";
+  const changed = next !== currentPlan;
+  currentPlan = next;
+  if (changed) emit("premium", next);
 }
 export function isPremium() {
-  return getPlan() !== "free";
+  return currentPlan !== "free";
 }
+let currentPrices = { ...DEFAULT_PRICES };
 export function getPrices() {
-  try { return { ...DEFAULT_PRICES, ...(JSON.parse(localStorage.getItem(LS.prices)) || {}) }; }
-  catch { return { ...DEFAULT_PRICES }; }
+  return { ...currentPrices };
 }
 export function setPrices(prices) {
-  try { localStorage.setItem(LS.prices, JSON.stringify(prices)); } catch { /* ignore */ }
+  // Solo en memoria: los precios reales los fija el servidor (/videopro/plans)
+  const next = { ...currentPrices };
+  for (const k of Object.keys(DEFAULT_PRICES)) {
+    const v = Number(prices?.[k]);
+    if (Number.isFinite(v) && v > 0) next[k] = v;
+  }
+  currentPrices = next;
 }
 export function getAdminCode() {
   try { return localStorage.getItem(LS.adminCode) || "jcadmin"; } catch { return "jcadmin"; }

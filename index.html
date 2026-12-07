@@ -4,31 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0a0718">
-<meta name="description" content="JC VIDEO PRO — Editor de video profesional para Android y Web con IA y Supabase.">
+<meta name="description" content="JC VIDEO PRO — Editor de video gratis en el navegador para TikTok, Reels, Shorts y YouTube. Sin instalar nada.">
 <title>JC VIDEO PRO — Editor de video profesional</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon.svg">
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/styles.css">
-<!-- Supabase SDK JS -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations().then(registrations => {
-      for (let registration of registrations) {
-        registration.unregister();
-      }
-    });
-  }
-</script>
 </head>
 <body>
-
-<div class="owner-top-bar" id="ownerTopBar" style="display:none; background:linear-gradient(90deg,#7c3aed,#0284c7); color:#fff; padding:6px 16px; font-size:12px; font-weight:600; display:none; justify-content:space-between; align-items:center; z-index:999;">
-  <span>🛡️ Modo Dueño (soporte@jcads.net) · Plan Profesional activo sin límites</span>
-  <button class="btn tiny" id="backToAdminBtn" style="background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.4); color:#fff;">← Volver a Panel Admin</button>
-</div>
 
 <div class="app" id="app">
 
@@ -71,7 +54,7 @@
       </button>
       <button class="btn premium-btn" id="btnPremium">Premium</button>
       
-      <button class="btn ghost" id="btnAuth" title="Iniciar sesión o registrarse">👤 Iniciar sesión</button>
+      <button class="btn ghost" id="btnAuth" title="Activar tu plan con la clave de licencia">🔑 Ya pagué</button>
       <button class="btn ghost" id="btnSupport" title="Soporte y contacto con soporte@jcads.net">💬 Soporte</button>
 
       <div class="lang-dropdown-wrap" style="position:relative; display:inline-block;">
@@ -131,6 +114,10 @@
           <button class="btn tiny ghost" id="btnFit" title="Ajustar vista">Ajustar</button>
           <button class="btn tiny ghost mobile-only" id="btnInspector" title="Propiedades del clip">Propiedades</button>
         </div>
+      </div>
+      <div class="ad-slot editor-ad" id="editorAd" hidden>
+        <div class="ad-slot-label">Publicidad · <button class="link" data-open-premium>quitar anuncios</button></div>
+        <div class="ad-slot-body"></div>
       </div>
       <div class="stage-canvas" id="stageCanvasWrap" tabindex="0">
         <canvas id="preview" width="1080" height="1920"></canvas>
@@ -216,87 +203,10 @@
 </div>
 <div class="toasts" id="toasts"></div>
 <div class="premium-ribbon" id="premiumRibbon" hidden>
-  <span>✦ Modo Premium local activo</span>
-  <button class="link" id="premiumRibbonOff">Desactivar</button>
+  <span>✦ Plan Premium activo</span>
+  <button class="link" id="premiumRibbonOff">Mi licencia</button>
 </div>
 
 <script type="module" src="js/main.js"></script>
-<style>
-    .global-modal-backdrop { position: fixed; inset: 0; z-index: 999999; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); display: none; place-items: center; }
-    .global-modal-backdrop.active { display: grid; }
-    .global-modal { background: #14112b; padding: 25px; border-radius: 20px; width: 90%; max-width: 600px; color: #fff; position: relative; border: 1px solid #7c3aed; }
-    .modal-close-btn { position: absolute; top: 15px; right: 15px; cursor: pointer; font-size: 20px; background: none; border: none; color: #fff; }
-</style>
-    <div id="globalModalBackdrop" class="global-modal-backdrop">
-        <div class="global-modal" id="globalModal">
-            <button class="modal-close-btn" onclick="document.getElementById('globalModalBackdrop').classList.remove('active')">✕</button>
-            <div id="modalContent"></div>
-        </div>
-    </div>
-
-    <script>
-        window.supabaseClient = supabase.createClient('https://supabase.co', 'sb_publishable_G7QGUn6nlRPWsvuBn6rgPA_6ix3acAL');
-
-        function showModal(title, html) {
-            document.getElementById('modalContent').innerHTML = `<h2>${title}</h2>` + html;
-            document.getElementById('globalModalBackdrop').classList.add('active');
-        }
-
-        window.openAuthModal = () => showModal("Iniciar sesión", `
-            <div class="modal-form">
-                <button class="btn ghost wide" onclick="window.supabaseClient.auth.signInWithOAuth({provider: 'google'})">Continuar con Google</button>
-                <div style="text-align:center; margin:10px 0;">o</div>
-                <input type="email" class="text-input" placeholder="Correo" id="authE">
-                <div style="position:relative; margin-top:10px;">
-                    <input type="password" class="text-input" placeholder="Contraseña" id="authP">
-                    <button onclick="const p=document.getElementById('authP'); p.type=p.type==='password'?'text':'password'" style="position:absolute; right:10px; top:50%; transform:translateY(-50%);">👁️</button>
-                </div>
-                <button class="btn primary wide" style="margin-top:10px;" onclick="window.supabaseClient.auth.signInWithPassword({email: document.getElementById('authE').value, password: document.getElementById('authP').value})">Iniciar sesión</button>
-                <button class="btn ghost wide" style="margin-top:5px;" onclick="window.supabaseClient.auth.signUp({email: document.getElementById('authE').value, password: document.getElementById('authP').value})">Crear cuenta</button>
-                <a href="#" style="color:#38bdf8; font-size:12px; display:block; margin-top:10px;">¿Olvidaste tu contraseña?</a>
-            </div>
-        `);
-
-        window.openAiStudioModal = () => showModal("Estudio IA Completo", `
-            <div class="ai-tabs" style="display:flex; gap:10px; margin-bottom:15px;">
-                <button onclick="document.getElementById('aiTabContent').innerHTML='Generador Video IA'">🎬 Video</button>
-                <button onclick="document.getElementById('aiTabContent').innerHTML='Generador Música IA'">🎵 Música</button>
-                <button onclick="document.getElementById('aiTabContent').innerHTML='Narración IA'">🎙️ Voz</button>
-            </div>
-            <div id="aiTabContent" style="padding:15px; border:1px solid #7c3aed; border-radius:10px;">Elige una opción arriba</div>
-        `);
-
-        window.openTutorialModal = () => showModal("Tutorial", `<div style="padding:20px;">Video tutorial aquí... Guía 5 pasos...</div>`);
-
-        window.openSupportModal = () => showModal("Soporte", `
-            <div class="modal-form">
-                <textarea class="textarea" id="supMsg" placeholder="Consulta a soporte@jcads.net..."></textarea>
-                <button class="btn primary wide" onclick="alert('Enviado a soporte@jcads.net')">Enviar mensaje</button>
-            </div>
-        `);
-
-        window.openExportModal = () => showModal("Exportar", `<div>Opciones de exportación...</div>`);
-        window.openPremiumModal = () => showModal("Planes Premium", `<div>Planes: Free, Premium, Pro...</div>`);
-
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            const txt = btn.textContent.trim().toLowerCase();
-            
-            if (txt.includes('iniciar sesión') || txt.includes('login')) window.openAuthModal();
-            else if (btn.id === 'btnTutorial' || txt.includes('tutorial')) window.openTutorialModal();
-            else if (btn.id === 'btnSupport' || txt.includes('soporte')) window.openSupportModal();
-            else if (btn.id === 'btnExport' || txt.includes('exportar')) window.openExportModal();
-            else if (btn.id === 'btnPremium' || txt.includes('premium')) window.openPremiumModal();
-            else if (btn.dataset.panel === 'ai' || txt === 'ia') {
-                document.getElementById('sidePanel').classList.add('show-panel');
-                window.openAiStudioModal();
-            }
-            else if (btn.id === 'btnLang' || txt.includes('es ▾') || txt.includes('en ▾')) {
-                const menu = document.getElementById('langMenu');
-                menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
-            }
-        }, true);
-    </script>
 </body>
 </html>

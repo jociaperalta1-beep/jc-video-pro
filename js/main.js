@@ -6,7 +6,7 @@ import {
   $, $$, store, on, emit, createProject, normalizeProject, ASPECTS, allClips,
   projectDuration, fmtTime, snapshot, splitClipAt, removeClip, duplicateClip,
   createTextClip, addClip, uid, getLastProjectId, setLastProjectId, canUndo,
-  canRedo, undo, redo, escapeHtml, setPlan,
+  canRedo, undo, redo, escapeHtml,
 } from "./core.js";
 import {
   saveProjectRecord, getProjectRecord, listProjects, deleteProjectRecord,
@@ -18,31 +18,17 @@ import { initTimeline } from "./timeline.js";
 import { initInspector } from "./inspector.js";
 import { initPanels } from "./panels.js";
 import { initPremium, openPremiumModal, updateRibbon } from "./premium.js";
-import { formatVideoEmbedUrl, getMonetization } from "./monetization.js";
+import { formatVideoEmbedUrl, getMonetization, refreshEditorAd } from "./monetization.js";
+import { initLicense } from "./license.js";
+import { SUPPORT_EMAIL } from "./config.js";
 import { initExporter } from "./exporter.js";
 import { bindModal, openModal, closeModal, toast, confirmAction } from "./ui.js";
-import {
-  supabase, getCurrentUser, signInWithEmail, signUpWithEmail, signInWithGoogle,
-  resetPassword, signOutUser, sendSupportTicket,
-} from "./supabase.js";
 
 let renderer = null;
 let saveTimer = null;
 
 /* ---------------- Arranque ---------------- */
 async function boot() {
-  const params = new URLSearchParams(location.search);
-  if (params.has("pro_preview")) {
-    setPlan("pro");
-    const topBar = $("#ownerTopBar");
-    if (topBar) {
-      topBar.style.display = "flex";
-      $("#backToAdminBtn")?.addEventListener("click", () => {
-        window.location.href = "admin.html";
-      });
-    }
-  }
-
   store.project = createProject({ aspect: "9:16" });
   renderer = new Renderer($("#preview"));
   renderer.setProject(store.project);
@@ -52,6 +38,8 @@ async function boot() {
   initInspector(renderer);
   initPanels();
   initPremium();
+  initLicense();          // plan solo desde una licencia verificada con el servidor
+  refreshEditorAd();      // banner del plan Gratis (si hay código en js/ads-config.js)
   initExporter(renderer);
   bindUI();
   bindDragAndDrop();
@@ -64,17 +52,6 @@ async function boot() {
   on("playing", (playing) => $("#btnPlay")?.classList.toggle("playing", playing));
   on("export-end", () => { updateEmptyState(); updateTimeReadout(); });
   on("history", updateHistoryButtons);
-
-  // Check Supabase auth state for top bar button
-  try {
-    const user = await getCurrentUser();
-    if (user) {
-      const btnAuth = $("#btnAuth");
-      if (btnAuth) btnAuth.textContent = `👤 ${(user.email || "").split("@")[0]}`;
-    }
-  } catch (e) {
-    console.warn("[JCVP] auth check", e);
-  }
 
   try { await rehydrateMedia(); } catch (err) { console.warn("[JCVP] medios", err); }
 
@@ -112,7 +89,13 @@ function loadProject(raw) {
   const nameInput = $("#projectName");
   if (nameInput) nameInput.value = store.project.name || "Mi proyecto";
   const fmt = $("#formatSelect");
-  if (fmt) fmt.value = store.project.aspect || "9:16";
+  if (fmt) {
+    // Los proyectos viejos guardan "9:16", "16:9"…; el selector usa nombres de red social
+    const LEGACY = { "9:16": "tiktok", "16:9": "youtube", "1:1": "ig-post", "4:5": "ig-vertical" };
+    const aspect = store.project.aspect || "9:16";
+    fmt.value = aspect;
+    if (fmt.value !== aspect) fmt.value = LEGACY[aspect] || "tiktok";
+  }
 
   renderer.setProject(store.project);
   fitPreview();
@@ -158,7 +141,6 @@ function bindUI() {
   $("#btnNew")?.addEventListener("click", openNewProjectModal);
   $("#btnOpen")?.addEventListener("click", openProjectsModal);
   $("#btnTutorial")?.addEventListener("click", openTutorialModal);
-  $("#btnAuth")?.addEventListener("click", openAuthModal);
   $("#btnSupport")?.addEventListener("click", openSupportModal);
 
   // Language dropdown
@@ -250,18 +232,6 @@ function bindUI() {
     if (sel) {
       $("#app")?.classList.add("show-inspector");
     }
-  });
-
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const id = btn.id;
-    if (id === "btnAuth") openAuthModal();
-    else if (id === "btnTutorial") openTutorialModal();
-    else if (id === "btnSupport") openSupportModal();
-    else if (id === "btnExport") openExportModal();
-    else if (id === "btnPremium") openPremiumModal();
-    else if (id === "btnLang") { /* Already handled in bindUI, but as backup */ }
   });
 
   document.addEventListener("keydown", onKeyDown);
@@ -478,7 +448,8 @@ function openMobileMenu() {
       <button class="btn ghost" data-mobile-action="undo">Deshacer</button>
       <button class="btn ghost" data-mobile-action="redo">Rehacer</button>
       <button class="btn ghost" data-mobile-action="premium">Planes Premium</button>
-      <button class="btn ghost" data-mobile-action="auth">Iniciar sesión</button>
+      <button class="btn ghost" data-mobile-action="auth">Ya pagué / Mi licencia</button>
+      <button class="btn ghost" data-mobile-action="tutorial">Tutorial</button>
       <button class="btn ghost" data-mobile-action="support">Soporte</button>
     </div>
     <div class="modal-actions">
@@ -497,8 +468,9 @@ function openMobileMenu() {
     else if (action === "undo") { undo(); emit("time", store.time); }
     else if (action === "redo") { redo(); emit("time", store.time); }
     else if (action === "premium") openPremiumModal();
-    else if (action === "auth") openAuthModal();
+    else if (action === "auth") openPremiumModal({ focusKey: true });
     else if (action === "support") openSupportModal();
+    else if (action === "tutorial") openTutorialModal();
   });
 }
 
@@ -555,7 +527,7 @@ async function openProjectsModal() {
 
   openModal(`
     <h2>Tus proyectos</h2>
-    <p class="modal-sub">Se guardan en este navegador. La sincronización con Supabase está activa.</p>
+    <p class="modal-sub">Se guardan solo en este navegador (no se suben a Internet). Para pasarlos a otro equipo, usa «Exportar este proyecto (.json)».</p>
     <div id="projectsList">${rows}</div>
     <div class="modal-actions">
       <button class="btn ghost" id="btnImportJson">Importar .json</button>
@@ -672,7 +644,7 @@ function firstRun() {
   try { localStorage.setItem("jcvp.tourSeen", "1"); } catch { /* ignore */ }
   openModal(`
     <h2>Bienvenido a JC VIDEO PRO</h2>
-    <p class="modal-sub">Tu editor de video profesional con Supabase e Inteligencia Artificial.</p>
+    <p class="modal-sub">Tu editor de video en el navegador, con herramientas de IA. Tus archivos no salen de tu equipo.</p>
     <div class="ai-card">
       <h3>1 · Importa</h3>
       <p>Arrastra videos, fotos o música al área de vista previa. Se guardan en tu biblioteca local.</p>
@@ -694,7 +666,7 @@ function firstRun() {
 /* ---------------- Tutorial, Auth y Soporte ---------------- */
 function openTutorialModal() {
   const config = getMonetization();
-  const embed = formatVideoEmbedUrl(config.tutorialVideoUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const embed = formatVideoEmbedUrl(config.tutorialVideoUrl || "");
 
   openModal(`
     <h2>Tutorial y Guía de Uso</h2>
@@ -720,145 +692,29 @@ function openTutorialModal() {
   `, { wide: true });
 }
 
-async function openAuthModal() {
-  const user = await getCurrentUser();
-  if (user) {
-    openModal(`
-      <h2>Tu cuenta Supabase</h2>
-      <p class="modal-sub">Sesión activa como <b>${escapeHtml(user.email)}</b> (Soporte & Dueño: soporte@jcads.net)</p>
-      <div class="modal-actions">
-        <button class="btn danger" id="authSignOut">Cerrar sesión</button>
-        <button class="btn primary" data-close>Cerrar</button>
-      </div>
-    `);
-    $("#authSignOut")?.addEventListener("click", async () => {
-      await signOutUser();
-      closeModal(true);
-      toast("Sesión cerrada.", "ok");
-      $("#btnAuth").textContent = "👤 Iniciar sesión";
-    });
-    return;
-  }
-
-  openModal(`
-    <h2>Iniciar sesión / Registrarse</h2>
-    <p class="modal-sub">Accede con Supabase para sincronizar tu perfil y soporte.</p>
-    
-    <button class="btn ghost wide" id="authGoogleBtn" style="margin-bottom:14px; border-color:var(--line-strong);">
-      <svg viewBox="0 0 24 24" style="width:16px;height:16px;margin-right:6px"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.8 7.4l3.7 2.9C6.4 7.3 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/><path fill="#FBBC05" d="M5.5 14.7c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.8 7.2C.7 9.4 0 11.9 0 14.5s.7 5.1 1.8 7.3l3.7-2.9c-.3-.9-.5-1.9-.5-3.2z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.6-2.3-6.5-5.3L1.8 15.8C3.7 19.6 7.5 23 12 23z"/></svg>
-      Continuar con Google
-    </button>
-
-    <div style="text-align:center; margin:10px 0; color:var(--muted); font-size:11px;">o con correo y contraseña</div>
-
-    <div class="modal-form" style="text-align:left;">
-      <label>Correo electrónico</label>
-      <input type="email" class="text-input" id="authEmail" placeholder="tucorreo@ejemplo.com">
-      
-      <label style="margin-top:10px;">Contraseña</label>
-      <div style="position:relative;">
-        <input type="password" class="text-input" id="authPassword" placeholder="••••••••" style="width:100%; padding-right:36px;">
-        <button type="button" id="authEyeBtn" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer;">👁️</button>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-        <button class="link" id="authForgot" style="font-size:11px;">¿Olvidaste tu contraseña?</button>
-      </div>
-
-      <div id="authError" style="color:var(--danger); font-size:11px; margin-top:6px;"></div>
-    </div>
-
-    <div class="modal-actions" style="margin-top:14px;">
-      <button class="btn ghost" id="authSignUp">Registrarse</button>
-      <button class="btn primary" id="authSignIn">Iniciar sesión</button>
-    </div>
-  `, { wide: false });
-
-  $("#authEyeBtn")?.addEventListener("click", () => {
-    const p = $("#authPassword");
-    if (p) p.type = p.type === "password" ? "text" : "password";
-  });
-
-  $("#authGoogleBtn")?.addEventListener("click", async () => {
-    try { await signInWithGoogle(); } catch (err) { toast("Error Google: " + err.message, "err"); }
-  });
-
-  $("#authSignIn")?.addEventListener("click", async () => {
-    const email = $("#authEmail")?.value.trim();
-    const password = $("#authPassword")?.value;
-    const err = $("#authError");
-    if (!email || !password) { err.textContent = "Introduce correo y contraseña."; return; }
-    try {
-      await signInWithEmail(email, password);
-      closeModal(true);
-      toast("¡Sesión iniciada correctamente!", "ok");
-      $("#btnAuth").textContent = `👤 ${email.split("@")[0]}`;
-    } catch (e) {
-      err.textContent = e.message || "Error al iniciar sesión";
-    }
-  });
-
-  $("#authSignUp")?.addEventListener("click", async () => {
-    const email = $("#authEmail")?.value.trim();
-    const password = $("#authPassword")?.value;
-    const err = $("#authError");
-    if (!email || !password) { err.textContent = "Introduce correo y contraseña."; return; }
-    try {
-      await signUpWithEmail(email, password);
-      closeModal(true);
-      toast("¡Cuenta creada con éxito!", "ok", 6000);
-      $("#btnAuth").textContent = `👤 ${email.split("@")[0]}`;
-    } catch (e) {
-      err.textContent = e.message || "Error al registrarse";
-    }
-  });
-
-  $("#authForgot")?.addEventListener("click", async () => {
-    const email = $("#authEmail")?.value.trim();
-    const err = $("#authError");
-    if (!email) { err.textContent = "Escribe tu correo arriba para recuperar la contraseña."; return; }
-    try {
-      await resetPassword(email);
-      toast("Correo de recuperación enviado a " + email, "ok", 6000);
-    } catch (e) {
-      err.textContent = e.message || "Error al enviar recuperación";
-    }
-  });
-}
-
 function openSupportModal() {
   openModal(`
-    <h2>Soporte Oficial JC ADS</h2>
-    <p class="modal-sub">Envía tu consulta directa a <b>soporte@jcads.net</b> (Dueño y Administrador).</p>
+    <h2>Soporte JC VIDEO PRO</h2>
+    <p class="modal-sub">Escríbenos a <b>${SUPPORT_EMAIL}</b>. Se abrirá tu aplicación de correo con el mensaje listo para enviar.</p>
     <div class="modal-form" style="text-align:left;">
-      <label>Tu correo electrónico</label>
-      <input type="email" class="text-input" id="supEmail" placeholder="tucorreo@ejemplo.com">
-      <label style="margin-top:10px;">Mensaje o consulta</label>
-      <textarea class="textarea" id="supMessage" rows="4" placeholder="Escribe tu consulta o requerimiento para soporte@jcads.net..."></textarea>
+      <label>Mensaje o consulta</label>
+      <textarea class="textarea" id="supMessage" rows="4" placeholder="Cuéntanos qué necesitas. Si es sobre un pago, incluye la fecha y el plan."></textarea>
       <div id="supError" style="color:var(--danger); font-size:11px; margin-top:6px;"></div>
     </div>
     <div class="modal-actions" style="margin-top:14px;">
       <button class="btn ghost" data-close>Cancelar</button>
-      <button class="btn primary" id="supSend">Enviar a soporte@jcads.net</button>
+      <button class="btn primary" id="supSend">Abrir correo</button>
     </div>
   `, { wide: false });
 
-  getCurrentUser().then(user => {
-    if (user && $("#supEmail")) $("#supEmail").value = user.email;
-  });
-
-  $("#supSend")?.addEventListener("click", async () => {
-    const email = $("#supEmail")?.value.trim() || "soporte@jcads.net";
+  $("#supSend")?.addEventListener("click", () => {
     const message = $("#supMessage")?.value.trim();
-    const err = $("#supError");
-    if (!message) { err.textContent = "Escribe un mensaje."; return; }
-    try {
-      await sendSupportTicket(email, message);
-      closeModal(true);
-      toast("¡Mensaje enviado a soporte@jcads.net guardado en Supabase!", "ok", 6000);
-    } catch (e) {
-      err.textContent = e.message || "Error al enviar";
-    }
+    if (!message) { $("#supError").textContent = "Escribe un mensaje."; return; }
+    const subject = encodeURIComponent("Soporte JC VIDEO PRO");
+    const body = encodeURIComponent(message + "\n\n— Enviado desde JC VIDEO PRO");
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
+    closeModal(true);
+    toast(`Si no se abrió tu correo, escribe a ${SUPPORT_EMAIL}.`, "", 7000);
   });
 }
 
@@ -870,7 +726,7 @@ const UI_TEXTS = {
     btnSave: "Guardar",
     btnExport: "Exportar",
     btnPremium: "Premium",
-    btnAuth: "Iniciar sesión",
+    btnAuth: "Ya pagué",
     btnSupport: "Soporte",
     "rail-media": "Medios",
     "rail-text": "Texto",
@@ -885,7 +741,7 @@ const UI_TEXTS = {
     btnSave: "Save",
     btnExport: "Export",
     btnPremium: "Premium",
-    btnAuth: "Sign In",
+    btnAuth: "I paid",
     btnSupport: "Support",
     "rail-media": "Media",
     "rail-text": "Text",
@@ -910,7 +766,7 @@ function setLanguage(lang) {
   const premBtn = $("#btnPremium");
   if (premBtn) premBtn.textContent = dict.btnPremium;
   const authBtn = $("#btnAuth");
-  if (authBtn && !authBtn.textContent.includes("👤 ")) authBtn.textContent = `👤 ${dict.btnAuth}`;
+  if (authBtn && /Ya pagué|I paid/.test(authBtn.textContent)) authBtn.textContent = `🔑 ${dict.btnAuth}`;
   const suppBtn = $("#btnSupport");
   if (suppBtn) suppBtn.textContent = `💬 ${dict.btnSupport}`;
 

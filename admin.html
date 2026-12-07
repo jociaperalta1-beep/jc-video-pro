@@ -4,12 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a0718">
-<title>JC VIDEO PRO — Panel de administración Supabase</title>
+<title>JC VIDEO PRO — Administración</title>
+<meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/styles.css">
-<!-- Supabase SDK JS -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   body.admin { overflow: auto; background: radial-gradient(900px 500px at 20% 0%, rgba(124,58,237,.14), transparent 60%), var(--bg); }
   .admin-wrap { max-width: 1120px; margin: 0 auto; padding: 22px 18px 70px; }
@@ -75,151 +73,93 @@
 </head>
 <body class="admin">
 
-<!-- PUERTA DE ACCESO EXCLUSIVA SUPABASE PARA soporte@jcads.net -->
 <div class="gate" id="gate">
   <div class="gate-card">
-    <div class="brand-mark">
-      <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>
-    </div>
-    <h1>Acceso Exclusivo Dueño</h1>
-    <p>Inicia sesión con Supabase Auth (exclusivo para <b>soporte@jcads.net</b>)</p>
-    
-    <div style="text-align:left; margin-top:14px;">
-      <label style="font-size:11px; color:var(--muted);">Correo de Administración</label>
-      <input id="adminEmailInput" type="email" value="soporte@jcads.net" readonly style="width:100%; background:var(--panel-3); border:1px solid var(--line-strong); border-radius:10px; padding:10px; font-size:12px; margin-top:4px; outline:none; color:#fff;">
-      
-      <label style="font-size:11px; color:var(--muted); margin-top:10px; display:block;">Contraseña de Supabase</label>
+    <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg></div>
+    <h1>Administración JC VIDEO PRO</h1>
+    <p>Entra con tu cuenta de <b>administrador de JC ADS</b> (la misma del panel de jcads.net). Este panel no activa planes en el navegador: las licencias se crean en el servidor.</p>
+    <div class="admin-form" style="text-align:left; margin-top:14px;">
+      <label>Correo de administrador</label>
+      <input id="adminEmail" type="text" autocomplete="username" placeholder="admin@...">
+      <label>Contraseña</label>
       <div class="password-wrap">
-        <input id="adminPasswordInput" type="password" placeholder="••••••••" autocomplete="current-password">
+        <input id="adminPassword" type="password" placeholder="••••••••" autocomplete="current-password">
         <button type="button" class="eye-btn" id="adminEyeBtn" title="Mostrar/Ocultar contraseña">👁️</button>
       </div>
     </div>
-
     <div class="gate-error" id="gateError"></div>
-    <button class="btn primary wide" id="gateLoginBtn" style="margin-top:10px;">Entrar como Administrador</button>
-    
-    <button class="btn ghost wide" id="gateGoogleBtn" style="margin-top:8px; border-color:var(--line-strong);">
-      <svg viewBox="0 0 24 24" style="width:16px;height:16px;margin-right:6px"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.8 7.4l3.7 2.9C6.4 7.3 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"/><path fill="#FBBC05" d="M5.5 14.7c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.8 7.2C.7 9.4 0 11.9 0 14.5s.7 5.1 1.8 7.3l3.7-2.9c-.3-.9-.5-1.9-.5-3.2z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.6-2.3-6.5-5.3L1.8 15.8C3.7 19.6 7.5 23 12 23z"/></svg>
-      Continuar con Google (soporte@jcads.net)
-    </button>
-
-    <p class="small-note"><a href="index.html">← Volver a la web pública</a></p>
+    <button class="btn primary wide" id="gateLoginBtn">Entrar</button>
+    <p class="small-note"><a href="./">← Volver al editor</a></p>
   </div>
 </div>
 
-<!-- PANTALLA DE BIENVENIDA CON DOS BOTONES PARA EL DUEÑO -->
-<div class="gate" id="welcomeGate" style="display:none;">
-  <div class="gate-card" style="width:min(480px,100%);">
-    <div class="brand-mark">
-      <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>
-    </div>
-    <h1>Bienvenido, Dueño / Admin</h1>
-    <p>Has iniciado sesión correctamente como <b>soporte@jcads.net</b>. Elige una opción:</p>
-    
-    <div style="display:flex; flex-direction:column; gap:12px; margin-top:20px;">
-      <button class="btn primary wide" id="goToAdminPanelBtn" style="padding:14px; font-size:14px;">
-        🛡️ Continuar en Panel Admin
-      </button>
-      <button class="btn accent wide" id="goToPublicWebBtn" style="padding:14px; font-size:14px;">
-        🌐 Ver Web Pública (Vista de Cliente / Pro)
-      </button>
-    </div>
-    <button class="btn ghost wide" id="adminLogoutBtn" style="margin-top:14px; color:var(--danger);">Cerrar sesión</button>
-  </div>
-</div>
-
-<!-- PANEL ADMIN PRINCIPAL -->
 <div class="admin-wrap" id="adminApp" hidden>
   <div class="admin-top">
     <div class="admin-brand">
       <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg></div>
       <div class="admin-title">
-        <h1>JC VIDEO PRO · Panel Supabase & Administración</h1>
-        <p>Control conectado a Supabase para soporte@jcads.net</p>
+        <h1>JC VIDEO PRO · Administración</h1>
+        <p id="adminWho">Ventas con Binance Pay y licencias</p>
       </div>
     </div>
     <div class="admin-actions">
-      <a class="btn primary" href="index.html?pro_preview=1" target="_blank">🌐 Ver Web Pública (Pro)</a>
+      <a class="btn primary" href="./" target="_blank" rel="noopener">🌐 Abrir el editor</a>
+      <button class="btn ghost" id="refreshBtn">Actualizar</button>
       <button class="btn ghost" id="logoutBtn">Salir</button>
     </div>
   </div>
 
   <div class="admin-banner">
-    <b>Conectado a Supabase (https://supabase.co).</b> Administras usuarios registrados en la tabla <code>profiles</code>,
-    compras en <code>payments</code>, tickets de soporte en <code>support_tickets</code> y configuración general.
+    Los pagos se confirman solos con Binance Pay y el cliente recibe su clave en el editor. Para probar Premium
+    tú mismo, crea una licencia de cortesía abajo y actívala en el editor con «Ya pagué».
+    Precios: se cambian en Render (variables <code>VIDEOPRO_PRICE_PREMIUM</code>, <code>VIDEOPRO_PRICE_PRO</code>,
+    <code>VIDEOPRO_PRICE_ANNUAL</code>). Anuncios: archivo <code>js/ads-config.js</code>.
   </div>
 
   <div class="stats-grid" id="statsGrid"></div>
 
   <div class="admin-grid">
-
     <section class="admin-card">
-      <h2>Planes y precios oficiales</h2>
-      <p class="ac-sub">Actualiza los precios mostrados en el modal Premium de la plataforma.</p>
+      <h2>Crear licencia (cortesía o cobro por otro medio)</h2>
+      <p class="ac-sub">Genera una clave en el servidor. Úsala para clientes que pagaron por transferencia o para regalar acceso.</p>
       <div class="admin-form">
         <div class="row">
-          <div>
-            <label>Premium / mes (US$)</label>
-            <input type="number" id="pricePremium" step="0.01" min="0" value="9.00">
-          </div>
-          <div>
-            <label>Profesional / mes (US$)</label>
-            <input type="number" id="pricePro" step="0.01" min="0" value="29.00">
-          </div>
+          <div><label>Plan</label>
+            <select id="licPlan"><option value="premium">Premium (30 días)</option><option value="pro">Profesional (30 días)</option><option value="annual">Profesional anual (365 días)</option></select></div>
+          <div><label>Días (opcional)</label><input type="number" id="licDays" min="1" max="3660" placeholder="por defecto"></div>
         </div>
-        <label>Profesional anual (US$)</label>
-        <input type="number" id="priceAnnual" step="0.01" min="0" value="240.00">
-        <button class="btn primary" id="savePrices" style="margin-top:12px">Guardar precios</button>
-        <div class="status-line" id="pricesStatus"></div>
+        <label>Correo del cliente (opcional)</label>
+        <input type="text" id="licEmail" placeholder="cliente@correo.com">
+        <label>Nota</label>
+        <input type="text" id="licNote" maxlength="300" placeholder="Ej.: pagó por transferencia 07/12">
+        <button class="btn primary" id="licCreate" style="margin-top:12px">Crear licencia</button>
+        <div class="status-line" id="licStatus"></div>
       </div>
     </section>
 
     <section class="admin-card">
-      <h2>Anuncios, Adsterra & Tutorial</h2>
-      <p class="ac-sub">Configura los bloques de anuncios, enlaces directos y el video tutorial de YouTube.</p>
+      <h2>Consultar o anular una licencia</h2>
+      <p class="ac-sub">Verifica una clave o anúlala (por ejemplo, si un pago se devolvió).</p>
       <div class="admin-form">
-        <label>Enlace de video tutorial (YouTube)</label>
-        <input type="text" id="tutorialVideoUrl" placeholder="https://www.youtube.com/watch?v=...">
-        <label>Adsterra Banner ID / Código</label>
-        <input type="text" id="adsterraBanner" placeholder="Banner zone ID o script">
-        <label>Adsterra Direct Link (Recompensa)</label>
-        <input type="text" id="adsterraDirectLink" placeholder="https://www.highperformanceformat.com/...">
-        <button class="btn primary" id="saveMonetization" style="margin-top:12px">Guardar configuración</button>
-        <div class="status-line" id="monetizationStatus"></div>
+        <label>Clave</label>
+        <input type="text" id="chkKey" placeholder="JCVP-XXXXX-XXXXX-XXXXX-XXXXX">
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost" id="chkBtn">Verificar</button>
+          <button class="btn ghost" id="revokeBtn" style="color:var(--danger)">Anular</button>
+        </div>
+        <div class="status-line" id="chkStatus"></div>
       </div>
     </section>
 
     <section class="admin-card full">
-      <h2>Usuarios Registrados en Supabase (profiles)</h2>
+      <h2>Órdenes Binance Pay</h2>
       <div class="table-wrap">
         <table class="admin-table">
-          <thead><tr><th>ID de Usuario</th><th>Correo</th><th>Plan Actual</th><th>Último Acceso</th></tr></thead>
-          <tbody id="usersBody"></tbody>
+          <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Correo</th><th>Licencia</th></tr></thead>
+          <tbody id="ordersBody"></tbody>
         </table>
       </div>
     </section>
-
-    <section class="admin-card full">
-      <h2>Bandeja de Tickets de Soporte (support_tickets)</h2>
-      <p class="ac-sub">Mensajes enviados por usuarios dirigidos a soporte@jcads.net</p>
-      <div class="table-wrap">
-        <table class="admin-table">
-          <thead><tr><th>Fecha</th><th>Remitente</th><th>Mensaje</th><th>Estado</th></tr></thead>
-          <tbody id="ticketsBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="admin-card full">
-      <h2>Registro de Pagos y Suscripciones (payments)</h2>
-      <div class="table-wrap">
-        <table class="admin-table">
-          <thead><tr><th>ID Pago</th><th>Correo</th><th>Monto (US$)</th><th>Plan</th><th>Fecha</th></tr></thead>
-          <tbody id="paymentsBody"></tbody>
-        </table>
-      </div>
-    </section>
-
   </div>
 </div>
 

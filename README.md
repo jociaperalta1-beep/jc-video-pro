@@ -1,155 +1,93 @@
-# JC VIDEO PRO — Primera versión funcional
+# JC VIDEO PRO
 
-Editor de video real para **web y Android (PWA)** con marca propia. Esta entrega corresponde a las fases 1 a 7 del proyecto: pantalla y editor, importación, línea de tiempo multipista, edición, textos, filtros, exportación real, proyectos guardados y estructura de planes Premium.
+Editor de video en el navegador (web + PWA instalable en Android) de **JC ADS**.
+Publicado en **https://jcads.net/videopro/**.
 
-> Importante: no hay funciones simuladas. Lo que no está terminado aparece marcado como **pendiente** (IA, anuncios, pagos, nube y APK). Los botones de planes son una **demo local** y no cobran dinero.
-
----
-
-## 1. Cómo abrir la aplicación (sin comandos complicados)
-
-1. Abre la carpeta `JC_VIDEO_PRO` en el escritorio.
-2. Haz **doble clic en `INICIAR.bat`**.
-3. Se abrirá solo `http://localhost:8123` en tu navegador.
-4. Deja la ventana negra abierta mientras trabajas. Para cerrar, ciérrala o pulsa `Ctrl + C`.
-
-> La versión web necesita un mini servidor local porque usa módulos de JavaScript. No requiere Internet, ni cuentas, ni pagos, ni instalar programas adicionales (usa Python o Node si ya están instalados; el archivo lo detecta solo).
-
-**Navegadores recomendados:** Chrome o Edge actualizados en computadora y Android. La exportación en vivo funciona mejor en Chrome/Edge.
+> Regla de la casa: **nada de funciones falsas**. Lo que no está terminado figura como pendiente en este archivo.
 
 ---
 
-## 2. Qué ya funciona de verdad
+## Planes y cómo se cobra
+
+| Plan | Precio | Qué incluye |
+|---|---|---|
+| Gratis | US$0 | Editor completo, exporta 720p/1080p **con marca de agua**, **con anuncios**, 2 usos de IA por día |
+| Premium | US$3.99 / mes | Sin marca de agua, sin anuncios, 4K, filtros y animaciones PRO, IA sin límite |
+| Profesional | US$6.99 / mes · US$49.99 / 12 meses | Todo lo de Premium + soporte prioritario por correo |
+
+- **Pago:** Binance Pay (USDT o cualquier cripto que acepte Binance). El servidor de JC ADS crea la orden; los precios salen **del servidor**, no del navegador.
+- **Activación automática:** después de pagar, la app consulta la orden y, cuando Binance confirma, recibe una **clave de licencia** (`JCVP-XXXXX-XXXXX-XXXXX-XXXXX`) y activa el plan sola.
+- **Ya pagué / Restaurar con clave:** el botón 🔑 permite pegar la clave en otro navegador o celular.
+- **Verificación:** la clave se verifica con el servidor al abrir la app y cada 6 horas. Si vence o se anula, la app vuelve a Gratis. Sin internet se respeta la última verificación hasta 3 días.
+- **Renovar:** pagar otro período con la licencia activa suma los días a la misma clave. No hay débito automático.
+- **Tarjeta de crédito/débito:** ⏳ pendiente (por ahora solo Binance Pay).
+
+Backend: repositorio privado `jcads` (FastAPI en Render), rutas `/videopro/*` — ver su README.
+
+## Anuncios (plan Gratis)
+
+- La configuración está **dentro de la app** en `js/ads-config.js`, igual para todos los usuarios (antes vivía solo en el navegador del administrador y nadie veía anuncios).
+- Banner Adsterra arriba del lienzo (320x50 en celular, 468x60 en computadora) y en la ventana de exportar.
+- Anuncio recompensado: el botón «Ver anuncio y quitar la marca» abre el Smartlink/Direct Link y quita la marca de agua por `rewardMinutes` (30 min).
+- Si un código está vacío ese anuncio no aparece y la app funciona igual.
+- **Estado:** ⏳ los códigos de Adsterra para jcads.net/videopro **todavía no están cargados** (se pegan en `js/ads-config.js`).
+
+## Panel de administración (`admin.html`)
+
+- Se entra con la cuenta de **administrador de JC ADS** (la del servidor). No usa Supabase.
+- Ver órdenes de Binance Pay y ventas cobradas, crear licencias de cortesía o por cobros manuales, verificar y anular claves.
+- El panel **no** activa Premium en el navegador: para probarlo, crea una licencia de cortesía y actívala con «Ya pagué».
+- Precios: variables de entorno `VIDEOPRO_PRICE_PREMIUM`, `VIDEOPRO_PRICE_PRO`, `VIDEOPRO_PRICE_ANNUAL` en Render.
+
+---
+
+## Qué funciona de verdad
 
 | Función | Estado |
 |---|---|
-| Interfaz oscura violeta/azul, adaptable a celular y PC | ✅ Funcional |
-| Importar videos, fotos y audios desde el dispositivo | ✅ Funcional |
-| Biblioteca local con miniaturas | ✅ Funcional |
-| Línea de tiempo multipista (video, superposición, texto, audio) | ✅ Funcional |
-| Mover clips y recortar por ambos bordes | ✅ Funcional |
-| Dividir, duplicar y eliminar clips | ✅ Funcional |
-| Reproducción real con imagen y sonido sincronizados | ✅ Funcional |
-| Textos animados (fundido, deslizar, zoom) | ✅ Funcional |
-| Filtros de color y ajustes de brillo, contraste, saturación | ✅ Funcional |
-| Velocidad, volumen y fundidos por clip | ✅ Funcional |
-| Formatos 9:16, 16:9, 1:1 y 4:5 | ✅ Funcional |
-| Exportación real de video (720p / 1080p / 4K Premium) | ✅ Funcional (WebM o MP4 según el navegador) |
-| Guardar fotograma PNG | ✅ Funcional |
-| Proyectos guardados en el navegador (IndexedDB) | ✅ Funcional |
-| Deshacer / rehacer | ✅ Funcional |
-| PWA instalable en Android (Chrome → Instalar aplicación) | ✅ Funcional |
-| Panel de administración local (planes, precios, proyectos) | ✅ Funcional (local) |
-| Subtítulos automáticos, quitar fondo, mejora IA | ⏳ Pendiente (fase futura) |
-| Anuncios AdMob / web | ⏳ Pendiente |
-| Pagos reales Premium / Binance / Payoneer | ⏳ Pendiente |
-| Cuentas de usuario y sincronización en la nube | ⏳ Pendiente (requiere backend) |
-| APK de Android con Capacitor | ⏳ Pendiente (fase 8) |
-| Música libre de derechos integrada y grabación de voz | ⏳ Pendiente |
+| Importar videos, fotos y audio (no se suben a Internet) | ✅ |
+| Línea de tiempo multipista, mover, recortar, dividir, duplicar | ✅ |
+| Textos animados, filtros, velocidad, volumen, fundidos | ✅ |
+| Formatos TikTok, Reels, Shorts, YouTube, Instagram, Facebook | ✅ |
+| Exportación real (WebM o MP4 según el navegador), 4K en Premium | ✅ |
+| Proyectos guardados en el navegador (IndexedDB) y exportar/importar .json | ✅ |
+| Estudio IA (imágenes y textos con Pollinations, servicio externo gratuito) | ✅ depende de ese servicio |
+| Música (búsqueda de vistas previas en iTunes) | ✅ |
+| PWA instalable y offline (también bajo /videopro/) | ✅ |
+| Planes pagos con Binance Pay y activación automática | ✅ |
+| Anuncios Adsterra en el plan Gratis | ✅ código listo · ⏳ faltan los códigos |
+| Pago con tarjeta | ⏳ pendiente |
+| Cuentas de usuario / proyectos en la nube | ❌ no existe (todo es local) |
+| APK de Android (Capacitor) | ⏳ pendiente |
 
-### Límites actuales (sin engaños)
-- **Exportación:** usa `canvas.captureStream()` + `MediaRecorder`, así que graba **en tiempo real** (un video de 1 minuto tarda ~1 minuto). El formato depende del navegador: Chrome de escritorio suele generar **MP4 (H.264)** y, si no puede, la app cambia automáticamente a **WebM**. El audio del MP4 de Chrome puede quedar en **Opus**; si una red social no lo acepta, habrá que convertirlo (la conversión automática con FFmpeg.wasm se añadirá después).
-- **Primera exportación:** Chrome prepara el grabador antes de empezar; por eso la primera vez puede tardar unos segundos extra. La app muestra el progreso y avisa si el archivo sale vacío.
-- **Marca de agua:** el plan Gratis exporta con la marca «JC VIDEO PRO». Premium la quita.
-- **Todo es local:** los proyectos y archivos viven en este navegador. Si borras los datos del navegador, se pierden.
-- **IA:** no está implementada; se muestra como pendiente a propósito.
-- **Pagos:** los botones Premium son una demo local sin cobro.
+### Límites (sin engaños)
+- La exportación graba en tiempo real (1 minuto de video ≈ 1 minuto).
+- Los proyectos viven en el navegador: si se borran los datos del navegador, se pierden.
+- La app es 100 % del lado del navegador: la licencia se verifica con el servidor, pero una persona con conocimientos técnicos podría modificar el código en su propio navegador. Es el límite normal de un editor que no sube los videos a un servidor.
+- Las ideas y prompts del Estudio IA se envían a Pollinations; los videos y fotos del usuario no.
 
 ---
 
-## 3. Uso rápido del editor
+## Probar en la computadora
 
-1. **Importa**: arrastra un video/foto/música al área central o pulsa «Importar archivos».
-2. **Coloca** el clip en la línea de tiempo desde el panel Medios (+ Pista o Sup.).
-3. **Edita**:
-   - Arrastra el clip para moverlo.
-   - Arrastra los bordes para recortar.
-   - `Dividir` corta en la posición del cursor.
-   - Selecciona el clip y ajusta color, escala, velocidad, volumen o texto en **Propiedades**.
-4. **Texto**: pestaña Texto → elige un estilo → edítalo en Propiedades.
-5. **Exporta**: botón Exportar → resolución → «Exportar video». Se descargará al terminar.
+Doble clic en `INICIAR.bat` (abre `http://localhost:8123`). Para que los pagos funcionen en local, el servidor debe aceptar ese origen (CORS) o usar `window.JCVP_API_BASE`.
 
-En pantallas medianas y pequeñas, el botón **⋮** de la barra superior abre el menú con Nuevo, Abrir, Guardar, Deshacer/Rehacer, Premium y Admin. Los botones de la barra inferior (Medios, Texto, Audio, Filtros, IA) abren el panel lateral.
-
-**Atajos de teclado**
-- `Espacio`: reproducir / pausar
-- `S`: dividir en el cursor
-- `Supr`: eliminar clip seleccionado
-- `Ctrl + Z` / `Ctrl + Shift + Z`: deshacer / rehacer
-- `Ctrl + S`: guardar
-- `Ctrl + E`: exportar
-- `←` / `→`: mover 1 segundo (`Shift` = 5 segundos)
-
----
-
-## 4. Planes y panel de administración
-
-- Abre `admin.html` desde el botón **Admin** del editor.
-- Código inicial: **`jcadmin`** (cámbialo en «Cuenta y seguridad local»).
-- Puedes cambiar precios, aplicar un plan de prueba, guardar IDs de AdMob (sin conectar), ver/eliminar proyectos, descargar una copia JSON y borrar los datos locales.
-
-> El panel es local y honesto: no hay usuarios remotos, suscripciones ni ingresos de anuncios porque todavía no existe backend ni SDK de anuncios conectado.
-
----
-
-## 5. Instalar en Android como aplicación (PWA, gratis)
-
-1. Sirve la carpeta desde una URL (para pruebas locales puede ser la misma computadora en la red).
-2. En Chrome Android abre esa URL.
-3. Menú ⋮ → **Instalar aplicación** / **Añadir a pantalla de inicio**.
-4. Se abrirá a pantalla completa como una app.
-
-La PWA funciona offline para la interfaz. Los archivos multimedia se guardan en el almacenamiento del navegador del teléfono.
-
-### APK real (fase 8, pendiente)
-Para generar un `.apk` no se necesita comprar nada: se usa **Capacitor** (gratuito) y **Android Studio** (gratuito). Requiere instalar esas herramientas en la computadora. No está incluido todavía porque la app web debe estabilizarse primero. Si quieres, en la próxima etapa preparo el proyecto Capacitor y la guía paso a paso.
-
----
-
-## 6. Estructura del proyecto
+## Estructura
 
 ```
-JC_VIDEO_PRO/
-├─ index.html              Editor principal
-├─ admin.html              Panel de administración local
-├─ manifest.webmanifest    Configuración PWA
-├─ sw.js                   Service Worker (offline)
-├─ INICIAR.bat             Abre el editor con doble clic
-├─ css/app.css             Diseño oscuro violeta/azul y responsive
-├─ assets/                 Iconos de la marca
-└─ js/
-   ├─ core.js              Estado, modelo de proyecto, historial, filtros
-   ├─ storage.js           IndexedDB (proyectos, medios, ajustes)
-   ├─ ui.js                Modales, avisos, confirmaciones
-   ├─ media.js             Importación y miniaturas
-   ├─ renderer.js          Reproducción, dibujo del lienzo y audio
-   ├─ timeline.js          Línea de tiempo multipista e interacciones
-   ├─ inspector.js         Propiedades del clip
-   ├─ panels.js            Medios, texto, audio, filtros e IA
-   ├─ premium.js           Planes y estado Premium local
-   ├─ exporter.js          Exportación real y fotogramas PNG
-   └─ admin.js             Lógica del panel de administración
+index.html            Editor
+admin.html            Panel de administración (servidor JC ADS)
+manifest.webmanifest  PWA (rutas relativas: funciona en /videopro/)
+sw.js                 Service Worker (red primero, caché sin conexión)
+js/config.js          URL del servidor y tiempos de verificación
+js/ads-config.js      Códigos de Adsterra (pegar aquí)
+js/license.js         Pago Binance Pay, consulta de orden y licencias
+js/premium.js         Ventana de planes, «Ya pagué», cinta de plan activo
+js/monetization.js    Anuncios, recompensa sin marca, cuota diaria de IA
+js/core.js            Estado (el plan solo lo fija license.js)
+js/*.js               Editor: medios, línea de tiempo, render, exportación, IA, música
 ```
 
----
+## Publicar una nueva versión
 
-## 7. Privacidad
-
-- No se sube nada a Internet.
-- No hay rastreo, cuentas ni anuncios en esta versión.
-- Los datos quedan en IndexedDB/localStorage de tu navegador.
-- Los archivos importados nunca salen del dispositivo.
-
----
-
-## 8. Siguientes pasos recomendados
-
-1. Probar la exportación en Chrome de escritorio y en Android.
-2. Corregir detalles de usabilidad que aparezcan en pruebas reales.
-3. Integrar conversión MP4 con FFmpeg.wasm (o empaquetar FFmpeg en Android).
-4. Añadir grabación de voz y música libre.
-5. Preparar backend gratuito para cuentas y sincronización (por ejemplo Supabase/Cloudflare).
-6. Integrar AdMob y facturación real.
-7. Construir el APK con Capacitor y publicar.
-
-Cada fase se conserva y se amplía sobre lo ya construido.
+Copiar los archivos (sin `.git`, `INICIAR.bat`, `package.json`) a la carpeta `videopro/` del repo `jcads-web` y subir. Cambiar `CACHE` en `sw.js` no es obligatorio (la app usa red primero).

@@ -1,52 +1,37 @@
 /* ============================================================
-   JC VIDEO PRO — Monetización (anuncios, recompensas y pagos)
-   Configuración local editable desde admin.html.
+   JC VIDEO PRO — Monetización del plan Gratis (anuncios y recompensas)
+   Los anuncios salen de js/ads-config.js (incluido en la app, igual para todos).
    ============================================================ */
 
 import { emit, isPremium } from "./core.js";
+import { ADS_CONFIG } from "./ads-config.js";
 
-const CONFIG_KEY = "jcvp.monetization";
-const LEGACY_KEY = "jcvp.ads";
 const REWARD_KEY = "jcvp.reward";
 
-export const DEFAULT_MONETIZATION = {
-  enabled: false,
-  adsterraBanner: "",
-  adsterraDirectLink: "",
-  admobApp: "",
-  admobBanner: "",
-  admobRewarded: "",
-  payPremium: "",
-  payPro: "",
-  payAnnual: "",
-  payMethod: "",
-  whatsapp: "",
-  bankDetails: "",
-  walletDetails: "",
-  rewardMinutes: 30,
-  tutorialVideoUrl: "",
-  tutorialAdsEnabled: true,
-  aiDailyLimit: 2,
-  savedAt: "",
-};
+// Limpia configuraciones viejas que solo vivían en el navegador del administrador
+try { localStorage.removeItem("jcvp.monetization"); localStorage.removeItem("jcvp.ads"); } catch { /* ignore */ }
 
 function readJSON(key) {
   try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; }
 }
 
-export function getMonetization() {
-  const saved = readJSON(CONFIG_KEY) || readJSON(LEGACY_KEY) || {};
-  return { ...DEFAULT_MONETIZATION, ...saved };
-}
+const isPhone = () => window.matchMedia?.("(max-width: 640px)").matches;
 
-export function setMonetization(values = {}) {
-  const next = { ...getMonetization(), ...values, savedAt: new Date().toISOString() };
-  try {
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
-    localStorage.removeItem(LEGACY_KEY);
-  } catch { /* ignore */ }
-  emit("monetization", next);
-  return next;
+/** Configuración de anuncios incluida en la app (js/ads-config.js). */
+export function getMonetization() {
+  const c = ADS_CONFIG || {};
+  const desktop = String(c.bannerDesktop || "").trim();
+  const mobile = String(c.bannerMobile || "").trim();
+  const direct = String(c.directLink || "").trim();
+  return {
+    enabled: c.enabled !== false,
+    adsterraBanner: (isPhone() ? mobile || desktop : desktop || mobile),
+    adsterraBannerSize: isPhone() && mobile ? c.bannerMobileSize : (desktop ? c.bannerDesktopSize : c.bannerMobileSize),
+    adsterraDirectLink: /^https?:\/\//i.test(direct) ? direct : "",
+    rewardMinutes: Number(c.rewardMinutes) || 30,
+    aiDailyLimit: Number(c.aiDailyLimit) || 2,
+    tutorialVideoUrl: String(c.tutorialVideoUrl || "").trim(),
+  };
 }
 
 export function hasWebAds() {
@@ -90,44 +75,46 @@ export function canExportWithoutWatermark() {
 export function openDirectLink(url = "") {
   const target = url || getMonetization().adsterraDirectLink;
   if (!/^https?:\/\//i.test(target || "")) return false;
-  const opened = window.open(target, "_blank", "noopener,noreferrer");
-  return !!opened;
-}
-
-export function mountAd(container, html = "") {
-  if (!container) return false;
-  container.innerHTML = "";
-  if (!html) return false;
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  container.appendChild(template.content.cloneNode(true));
-
-  container.querySelectorAll("script").forEach((old) => {
-    const script = document.createElement("script");
-    for (const attr of Array.from(old.attributes)) script.setAttribute(attr.name, attr.value);
-    script.textContent = old.textContent;
-    old.replaceWith(script);
-  });
+  // Ojo: window.open con "noopener" siempre devuelve null; se abre normal y se corta el opener.
+  const opened = window.open(target, "_blank");
+  if (!opened) return false;
+  try { opened.opener = null; } catch { /* ignore */ }
   return true;
 }
 
-/* ---------------- Pagos ---------------- */
-const PAY_KEYS = { premium: "payPremium", pro: "payPro", annual: "payAnnual" };
-
-export function getPaymentUrl(plan) {
-  const key = PAY_KEYS[plan];
-  return key ? getMonetization()[key] || "" : "";
+export function mountAd(container, html = "", size = null) {
+  if (!container) return false;
+  container.innerHTML = "";
+  if (!html) return false;
+  const w = Number(size?.width) || 320;
+  const h = Number(size?.height) || 50;
+  // Cada banner va en su propio iframe: el código de Adsterra usa variables globales (atOptions)
+  // y así dos banners no se pisan ni tocan el editor.
+  const frame = document.createElement("iframe");
+  frame.title = "Publicidad";
+  frame.width = String(w);
+  frame.height = String(h);
+  frame.setAttribute("scrolling", "no");
+  frame.setAttribute("loading", "lazy");
+  frame.style.cssText = `border:0;width:${w}px;max-width:100%;height:${h}px;display:block;margin:0 auto;overflow:hidden;background:transparent`;
+  frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body>${html}</body></html>`;
+  container.appendChild(frame);
+  return true;
 }
 
-export function getPaymentMethod() {
-  return getMonetization().payMethod || "";
-}
-
-export function whatsappUrl(number = "", message = "") {
-  const digits = String(number || "").replace(/\D/g, "");
-  if (!digits) return "";
-  const text = message ? `?text=${encodeURIComponent(message)}` : "";
-  return `https://wa.me/${digits}${text}`;
+/** Banner del editor (abajo del panel lateral) para el plan Gratis. */
+export function refreshEditorAd() {
+  const slot = document.getElementById("editorAd");
+  if (!slot) return;
+  const money = getMonetization();
+  const show = !isPremium() && money.enabled && !!money.adsterraBanner;
+  slot.hidden = !show;
+  const body = slot.querySelector(".ad-slot-body");
+  if (!show) { if (body) body.innerHTML = ""; slot.dataset.mounted = ""; return; }
+  if (slot.dataset.mounted === money.adsterraBanner.length + ":" + (money.adsterraBannerSize?.width || 0)) return;
+  if (mountAd(body, money.adsterraBanner, money.adsterraBannerSize)) {
+    slot.dataset.mounted = money.adsterraBanner.length + ":" + (money.adsterraBannerSize?.width || 0);
+  }
 }
 
 /* ---------------- Acceso Pro temporal ---------------- */

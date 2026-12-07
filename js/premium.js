@@ -1,57 +1,105 @@
 /* ============================================================
-   JC VIDEO PRO — Planes, pagos configurados y estado Premium
+   JC VIDEO PRO — Planes, pago con Binance Pay y licencia
    ============================================================ */
 
-import { $, emit, on, getPlan, setPlan, getPrices, isPremium, escapeHtml } from "./core.js";
+import { $, on, getPlan, getPrices, escapeHtml } from "./core.js";
+import { rewardActive, rewardMinutesLeft, refreshEditorAd } from "./monetization.js";
 import {
-  getMonetization, getPaymentUrl, getPaymentMethod, whatsappUrl,
-  rewardActive, rewardMinutesLeft,
-} from "./monetization.js";
+  getLicense, activateKey, forgetLicense, startCheckout, getPendingOrder, cancelPendingOrder,
+} from "./license.js";
+import { SUPPORT_EMAIL } from "./config.js";
 import { openModal, closeModal, toast } from "./ui.js";
 
 const PLAN_NAMES = { free: "Gratis", premium: "Premium", pro: "Profesional" };
+const EMAIL_KEY = "jcvp.buyerEmail";
+let activeHandler = null;
+
+function fmtDate(iso) {
+  const t = Date.parse(iso);
+  if (!t) return "—";
+  return new Date(t).toLocaleDateString("es", { day: "2-digit", month: "long", year: "numeric" });
+}
+
+function maskKey(key = "") {
+  return key.length > 12 ? key.slice(0, 10) + "•••••-•••••" + key.slice(-5) : key;
+}
 
 export function initPremium() {
-  $("#premiumRibbonOff")?.addEventListener("click", () => {
-    setPlan("free");
-    emit("project");
-    toast("Modo Premium desactivado. Se vuelve a mostrar la marca de agua.", "");
-  });
-  $("#btnPremium")?.addEventListener("click", openPremiumModal);
+  $("#premiumRibbonOff")?.addEventListener("click", () => openPremiumModal());
+  $("#btnPremium")?.addEventListener("click", () => openPremiumModal());
+  $("#btnAuth")?.addEventListener("click", () => openPremiumModal({ focusKey: true }));
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-open-premium]")) openPremiumModal();
   });
-  on("premium", updateRibbon);
+  on("premium", () => { updateRibbon(); refreshEditorAd(); });
+  on("license", updateRibbon);
+  on("license-issued", (lic) => {
+    toast(`¡Pago confirmado! Plan ${PLAN_NAMES[lic.plan] || ""} activo.`, "ok", 8000);
+    openPremiumModal({ justPaid: true });
+  });
+  on("order", renderOrderStatus);
   updateRibbon();
 }
 
 export function updateRibbon() {
   const ribbon = $("#premiumRibbon");
-  if (!ribbon) return;
   const plan = getPlan();
-  ribbon.hidden = plan === "free";
-  const label = ribbon.querySelector("span");
-  if (label) label.textContent = `✦ Plan ${PLAN_NAMES[plan] || "Premium"} activo (local)`;
+  const lic = getLicense();
+  if (ribbon) {
+    ribbon.hidden = plan === "free";
+    const label = ribbon.querySelector("span");
+    if (label) label.textContent = `✦ Plan ${PLAN_NAMES[plan] || "Premium"} activo · vence el ${fmtDate(lic?.expires_at)}`;
+    const btn = $("#premiumRibbonOff");
+    if (btn) btn.textContent = "Mi licencia";
+  }
+  const auth = $("#btnAuth");
+  if (auth) auth.textContent = plan === "free" ? "🔑 Ya pagué" : "🔑 Mi licencia";
 }
 
-function payButton(plan, label, currentPlan) {
-  const disabled = currentPlan === plan ? "disabled" : "";
-  return `<button class="btn primary wide" style="margin-top:10px" data-pay="${plan}" ${disabled}>
-    ${currentPlan === plan ? "Plan actual" : label}
+function planButtons(planId, label, current) {
+  const extra = current !== "free" ? " (se suma a tu licencia)" : "";
+  return `<button class="btn ${planId === "annual" ? "ghost" : "primary"} wide" style="margin-top:8px" data-pay="${planId}">
+    ${label}${extra}
   </button>`;
 }
 
-export function openPremiumModal() {
+function licenseBlock() {
+  const plan = getPlan();
+  const lic = getLicense();
+  if (plan !== "free" && lic?.key) {
+    return `
+      <div class="pay-manual" id="licBox">
+        <h3>Tu licencia</h3>
+        <div class="pay-detail"><b>Plan:</b><span>${escapeHtml(PLAN_NAMES[plan])} · vence el ${escapeHtml(fmtDate(lic.expires_at))}</span></div>
+        <div class="pay-detail"><b>Clave:</b><span><code id="licKeyText">${escapeHtml(maskKey(lic.key))}</code>
+          <button class="btn tiny ghost" id="licShow">Mostrar</button>
+          <button class="btn tiny ghost" id="licCopy">Copiar</button></span></div>
+        <p class="mini-help">Guarda esta clave: sirve para activar tu plan en otro navegador o celular (botón «Ya pagué»).</p>
+        <button class="btn tiny ghost" id="licForget">Quitar la licencia de este dispositivo</button>
+      </div>`;
+  }
+  return `
+    <div class="pay-manual" id="licBox">
+      <h3>Ya pagué / Restaurar con clave</h3>
+      <p class="mini-help">Si ya compraste, pega tu clave (empieza con JCVP-) para activar el plan en este dispositivo.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" class="text-input" id="licInput" placeholder="JCVP-XXXXX-XXXXX-XXXXX-XXXXX" style="flex:1;min-width:220px;text-transform:uppercase" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="licActivate">Activar</button>
+      </div>
+      <div class="mini-help" id="licMsg"></div>
+    </div>`;
+}
+
+export function openPremiumModal(opts = {}) {
   const prices = getPrices();
   const plan = getPlan();
-  const money = getMonetization();
-  const method = getPaymentMethod();
   const reward = rewardActive() ? `Tienes un desbloqueo por anuncio activo: ${rewardMinutesLeft()} min sin marca de agua.` : "";
-  const manual = !!(money.bankDetails || money.walletDetails || money.whatsapp);
+  let savedEmail = "";
+  try { savedEmail = localStorage.getItem(EMAIL_KEY) || ""; } catch { /* ignore */ }
 
   openModal(`
-    <h2>Hazte Premium</h2>
-    <p class="modal-sub">Elige un plan y paga en el proveedor configurado. Los precios se pueden editar desde el panel de administración.</p>
+    <h2>${opts.justPaid ? "¡Listo! Tu plan está activo" : plan === "free" ? "Hazte Premium" : "Tu plan JC VIDEO PRO"}</h2>
+    <p class="modal-sub">Pago seguro con <b>Binance Pay</b> (USDT o la cripto que prefieras). El plan se activa solo, apenas Binance confirma el pago.</p>
 
     <div class="plan-grid">
       <div class="plan-card">
@@ -61,9 +109,8 @@ export function openPremiumModal() {
           <li>Editor completo</li>
           <li>Exportación 720p y 1080p</li>
           <li>Marca de agua JC VIDEO PRO</li>
-          <li>Filtros base y velocidad hasta 2×</li>
+          <li>Con anuncios</li>
         </ul>
-        ${plan !== "free" ? `<button class="btn ghost wide" style="margin-top:10px" data-plan="free">Volver a Gratis</button>` : ""}
       </div>
 
       <div class="plan-card featured">
@@ -72,13 +119,12 @@ export function openPremiumModal() {
         <div class="plan-price">US$${prices.premium.toFixed(2)} <small>/ mes</small></div>
         <ul>
           <li>Sin marca de agua</li>
+          <li>Sin anuncios</li>
           <li>Exportación hasta 4K</li>
-          <li>Filtros Neón, Cyber y Sueño</li>
-          <li>Velocidad hasta 4×</li>
-          <li>Más capacidad de proyectos</li>
+          <li>Filtros y animaciones PRO</li>
+          <li>IA sin límite diario</li>
         </ul>
-        ${payButton("premium", "Pagar Premium", plan)}
-        ${plan === "premium" ? "" : `<button class="btn tiny ghost wide" style="margin-top:6px" data-plan="premium">Activar demo local</button>`}
+        ${planButtons("premium", "Pagar Premium · 1 mes", plan)}
       </div>
 
       <div class="plan-card">
@@ -86,66 +132,140 @@ export function openPremiumModal() {
         <div class="plan-price">US$${prices.pro.toFixed(2)} <small>/ mes</small></div>
         <ul>
           <li>Todo lo de Premium</li>
-          <li>Acceso anticipado a funciones IA</li>
-          <li>Soporte prioritario</li>
-          <li>Anual: US$${prices.annual.toFixed(2)} (2 meses gratis)</li>
+          <li>Soporte prioritario por correo</li>
+          <li>Anual: US$${prices.annual.toFixed(2)} (12 meses)</li>
         </ul>
-        ${payButton("pro", "Pagar Profesional", plan)}
-        <button class="btn ghost wide" style="margin-top:6px" data-pay="annual">Pagar plan anual (US$${prices.annual.toFixed(2)})</button>
-        ${plan === "pro" ? "" : `<button class="btn tiny ghost wide" style="margin-top:6px" data-plan="pro">Activar demo local</button>`}
+        ${planButtons("pro", "Pagar Profesional · 1 mes", plan)}
+        ${planButtons("annual", `Pagar 12 meses · US$${prices.annual.toFixed(2)}`, plan)}
       </div>
     </div>
 
-    ${method ? `<p class="mini-help">Método de pago mostrado por el administrador: <b>${escapeHtml(method)}</b>.</p>` : ""}
+    <div class="modal-form" style="margin-top:12px">
+      <label for="buyerEmail">Tu correo (opcional, recomendado para recuperar la clave)</label>
+      <input type="email" class="text-input" id="buyerEmail" placeholder="tucorreo@ejemplo.com" value="${escapeHtml(savedEmail)}">
+    </div>
 
-    ${manual ? `
-      <div class="pay-manual">
-        <h3>Transferencia o pago manual</h3>
-        ${money.bankDetails ? `<div class="pay-detail"><b>Datos bancarios / alias:</b><span>${escapeHtml(money.bankDetails)}</span></div>` : ""}
-        ${money.walletDetails ? `<div class="pay-detail"><b>Billetera / Binance Pay:</b><span>${escapeHtml(money.walletDetails)}</span></div>` : ""}
-        ${money.whatsapp ? `<button class="btn primary" data-whatsapp>Enviar comprobante por WhatsApp</button>` : ""}
-      </div>` : ""}
+    <div id="orderStatus" class="honest-note" hidden></div>
+
+    ${licenseBlock()}
 
     <p class="premium-note">
-      <b>Pago y activación:</b> al pulsar un botón de pago se abrirá el enlace real configurado en el panel de administración.
-      Este editor no verifica pagos automáticamente: después de pagar, envía el comprobante por WhatsApp para que el administrador active tu plan.
+      <b>Cómo funciona:</b> al pulsar «Pagar» se abre Binance Pay en otra pestaña. Paga allí y vuelve aquí:
+      esta ventana detecta el pago y activa tu plan automáticamente, mostrando tu clave de licencia.
+      Los planes no se renuevan solos: al vencer vuelves al plan Gratis. Si pagas otro período con tu licencia activa, los días se suman a la misma clave.
+      ¿Problemas con un pago? Escribe a <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.
       ${reward ? `<br>${escapeHtml(reward)}` : ""}
-      Los botones «demo local» solo cambian el plan en este navegador y no cobran nada; son para pruebas.
     </p>
   `, { wide: true });
 
+  renderOrderStatus();
   const modal = $("#modal");
-  const onClick = (e) => {
+
+  const onClick = async (e) => {
+    if (!modal.contains($("#licBox"))) return;
     const payBtn = e.target.closest("[data-pay]");
     if (payBtn && !payBtn.disabled) {
-      const key = payBtn.dataset.pay;
-      const url = getPaymentUrl(key);
-      if (!url) {
-        toast("El administrador aún no configuró este enlace de pago. Puedes usar transferencia o WhatsApp.", "err", 6000);
+      const email = ($("#buyerEmail")?.value || "").trim();
+      if (email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) {
+        toast("Revisa el correo (o déjalo vacío).", "err");
         return;
       }
-      window.open(url, "_blank", "noopener,noreferrer");
-      toast("Pago abierto en otra pestaña. Al completarlo, envía el comprobante por WhatsApp.", "ok", 7000);
+      try { localStorage.setItem(EMAIL_KEY, email); } catch { /* ignore */ }
+      // Se abre la pestaña ya (dentro del clic) para que el navegador no la bloquee
+      const win = window.open("about:blank", "_blank");
+      if (win) {
+        try { win.document.write("<p style='font-family:sans-serif;padding:24px'>Abriendo Binance Pay…</p>"); } catch { /* ignore */ }
+      }
+      modal.querySelectorAll("[data-pay]").forEach((b) => { b.disabled = true; });
+      showStatus("Creando la orden de pago… (si el servidor estaba dormido puede tardar hasta 1 minuto)");
+      try {
+        const order = await startCheckout(payBtn.dataset.pay, email, win);
+        renderOrderStatus(order);
+        if (!win) toast("Si no se abrió Binance Pay, usa el botón «Abrir Binance Pay».", "", 7000);
+      } catch (err) {
+        showStatus(`No se pudo crear el pago: ${escapeHtml(err.message || "error")}. Intenta de nuevo en un momento.`, true);
+      } finally {
+        modal.querySelectorAll("[data-pay]").forEach((b) => { b.disabled = false; });
+      }
       return;
     }
-
-    const waBtn = e.target.closest("[data-whatsapp]");
-    if (waBtn) {
-      const url = whatsappUrl(money.whatsapp, `Hola, quiero contratar JC VIDEO PRO. Ya realicé o quiero realizar el pago del plan. Mi comprobante es:`);
-      if (!url) { toast("El administrador no configuró un número de WhatsApp.", "err"); return; }
-      window.open(url, "_blank", "noopener,noreferrer");
+    if (e.target.closest("#orderCancel")) {
+      cancelPendingOrder();
+      renderOrderStatus();
       return;
     }
-
-    const btn = e.target.closest("[data-plan]");
-    if (!btn || btn.disabled) return;
-    const next = btn.dataset.plan;
-    setPlan(next);
-    modal.removeEventListener("click", onClick);
-    closeModal(true);
-    emit("project");
-    emit("selection");
-    toast(next === "free" ? "Plan Gratis activo." : `Plan ${PLAN_NAMES[next]} activo en este navegador (demo).`, "ok");
+    if (e.target.closest("#licActivate")) {
+      const msg = $("#licMsg");
+      const btn = $("#licActivate");
+      if (btn) btn.disabled = true;
+      if (msg) { msg.textContent = "Verificando…"; msg.style.color = ""; }
+      try {
+        const lic = await activateKey($("#licInput")?.value);
+        toast(`Plan ${PLAN_NAMES[lic.plan]} activado.`, "ok");
+        closeModal(true);
+        openPremiumModal();
+      } catch (err) {
+        if (msg) { msg.textContent = err.message || "No se pudo verificar."; msg.style.color = "var(--danger)"; }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return;
+    }
+    if (e.target.closest("#licShow")) {
+      const node = $("#licKeyText");
+      if (node) node.textContent = getLicense()?.key || "";
+      return;
+    }
+    if (e.target.closest("#licCopy")) {
+      const key = getLicense()?.key || "";
+      try { await navigator.clipboard.writeText(key); toast("Clave copiada.", "ok"); }
+      catch { const node = $("#licKeyText"); if (node) node.textContent = key; toast("Copia la clave a mano.", ""); }
+      return;
+    }
+    if (e.target.closest("#licForget")) {
+      if (!confirm("¿Quitar la licencia de este dispositivo? Guarda tu clave antes: la necesitarás para volver a activarla.")) return;
+      forgetLicense();
+      closeModal(true);
+      toast("Licencia quitada de este dispositivo. Plan Gratis activo.", "");
+    }
   };
+  if (activeHandler) modal.removeEventListener("click", activeHandler);
+  activeHandler = onClick;
   modal.addEventListener("click", onClick);
+  if (opts.focusKey) setTimeout(() => $("#licInput")?.focus(), 60);
+}
+
+function showStatus(html, error = false) {
+  const box = $("#orderStatus");
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML = html;
+  box.style.borderColor = error ? "var(--danger)" : "";
+}
+
+function renderOrderStatus(order) {
+  const box = $("#orderStatus");
+  if (!box) return;
+  const pending = getPendingOrder();
+  if (!order && !pending) { box.hidden = true; return; }
+  if (order?.status === "PAGADO") {
+    showStatus(`✅ <b>Pago confirmado.</b> Tu plan ya está activo.`);
+    return;
+  }
+  if (order && ["VENCIDO", "FALLIDO", "RECHAZADO", "NO_ENCONTRADA"].includes(order.status)) {
+    const why = { VENCIDO: "La orden venció sin pagarse.", FALLIDO: "Binance marcó el pago como fallido.",
+                  RECHAZADO: `El monto pagado no coincide con el plan. Escribe a ${SUPPORT_EMAIL} con tu comprobante.`,
+                  NO_ENCONTRADA: "No se encontró la orden." }[order.status];
+    showStatus(`⚠️ ${escapeHtml(why)} Puedes intentar de nuevo.`, true);
+    return;
+  }
+  const url = order?.checkout_url || order?.universal_url || "";
+  showStatus(`
+    ⏳ <b>Esperando la confirmación de Binance Pay…</b><br>
+    Paga en la pestaña de Binance y vuelve aquí; se activa solo (puede tardar unos segundos).
+    <div class="reward-row" style="margin-top:8px">
+      ${url ? `<a class="btn tiny primary" href="${escapeHtml(url)}" target="_blank" rel="noopener">Abrir Binance Pay</a>` : ""}
+      ${order?.qrcode_link ? `<a class="btn tiny ghost" href="${escapeHtml(order.qrcode_link)}" target="_blank" rel="noopener">Ver código QR</a>` : ""}
+      <button class="btn tiny ghost" id="orderCancel">Cancelar espera</button>
+    </div>`);
 }

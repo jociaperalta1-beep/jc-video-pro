@@ -761,3 +761,39 @@ input[type="color"] {
   .two-col { grid-template-columns: 1fr; }
   .modal { padding: 16px; border-radius: 14px; }
 }
+
+/* ---------------- Anuncios (plan Gratis) y licencia ---------------- */
+.ad-slot {
+  border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 8px;
+  background: rgba(255, 255, 255, 0.02); margin: 0 0 12px; text-align: center; overflow: hidden;
+}
+.ad-slot-label { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); margin-bottom: 5px; }
+.ad-slot-label .link { font-size: 9px; text-transform: none; letter-spacing: 0; }
+.ad-slot-body { display: flex; justify-content: center; min-height: 50px; }
+.editor-ad { margin: 0 auto 6px; flex: none; padding: 4px 6px 6px; max-width: calc(100% - 16px); }
+.editor-ad .ad-slot-label { margin-bottom: 3px; }
+.editor-ad[hidden] { display: none; }
+.pay-manual {
+  margin-top: 12px; padding: 12px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: rgba(255, 255, 255, 0.03);
+}
+.pay-manual h3 { margin: 0 0 8px; font-size: 12.5px; }
+.pay-detail { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; margin: 4px 0; }
+.pay-detail code { font-size: 11.5px; letter-spacing: .03em; user-select: all; }
+.reward-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+@media (max-width: 720px) { .plan-grid { grid-template-columns: 1fr; } }
+
+/* Barra superior en tablets/celulares: estos botones están en el menú ⋮ */
+@media (max-width: 980px) {
+  #btnAuth, #btnSupport { display: none; }
+  #btnTutorial .btn-label { display: none; }
+}
+@media (max-width: 640px) {
+  .lang-dropdown-wrap { display: none !important; }
+  #btnTutorial { display: none; }
+  .ad-slot-body { min-height: 0; }
+}
+@media (max-width: 1400px) {
+  .save-state { display: none; }
+  #btnTutorial .btn-label { display: none; }
+}

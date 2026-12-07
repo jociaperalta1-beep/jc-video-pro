@@ -227,22 +227,26 @@ export function openExportModal() {
   const adBody = $("#expAdBody");
   if (adBody) {
     let mounted = false;
-    if (money.adsterraBanner) mounted = mountAd(adBody, money.adsterraBanner);
+    if (money.adsterraBanner) mounted = mountAd(adBody, money.adsterraBanner, money.adsterraBannerSize);
     if (!mounted && money.adsterraDirectLink) {
       adBody.innerHTML = `<a class="btn ghost" href="${escapeHtml(money.adsterraDirectLink)}" target="_blank" rel="noopener noreferrer">Abrir anuncio patrocinado</a>`;
     }
   }
 
-  modal.addEventListener("click", (e) => {
-    if (e.target.closest("[data-open-premium]")) {
-      closeModal(true);
-      emit("open-premium");
-    }
-  });
+  if (!modal.dataset.premiumLinkBound) {  // un solo listener (antes se sumaba uno por apertura)
+    modal.dataset.premiumLinkBound = "1";
+    modal.addEventListener("click", (e) => {
+      if (e.target.closest("[data-open-premium]")) {
+        e.stopPropagation();
+        closeModal(true);
+        emit("open-premium");
+      }
+    });
+  }
 
   $("#expReward")?.addEventListener("click", () => {
     if (!openDirectLink(money.adsterraDirectLink)) {
-      toast("No se pudo abrir el anuncio. Revisa el enlace en el panel de administración.", "err");
+      toast("El navegador bloqueó la pestaña del anuncio. Permite ventanas emergentes e inténtalo de nuevo.", "err");
       return;
     }
     grantReward(rewardMinutes);
@@ -480,7 +484,7 @@ function showSuccess(blob, { w, h, mime, audio = false }) {
       <a class="btn ghost" href="https://www.tiktok.com/upload" target="_blank" rel="noopener" style="justify-content:center;">🎵 TikTok</a>
       <a class="btn ghost" href="https://www.instagram.com" target="_blank" rel="noopener" style="justify-content:center;">📸 Instagram Reels</a>
       <a class="btn ghost" href="https://www.facebook.com" target="_blank" rel="noopener" style="justify-content:center;">📘 Facebook</a>
-      <a class="btn ghost" href="https://api.whatsapp.com/send?text=¡Mira%20mi%20video%20creado%20con%20JC%20VIDEO%20PRO!%20https://jcads.net" target="_blank" rel="noopener" style="justify-content:center;">💬 WhatsApp</a>
+      <a class="btn ghost" href="https://api.whatsapp.com/send?text=¡Mira%20mi%20video%20creado%20con%20JC%20VIDEO%20PRO!%20https://jcads.net/videopro/" target="_blank" rel="noopener" style="justify-content:center;">💬 WhatsApp</a>
       <button class="btn ghost" id="btnCopyShareLink" style="justify-content:center;">🔗 Copiar Enlace</button>
     </div>
 

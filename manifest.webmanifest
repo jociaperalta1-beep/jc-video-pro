@@ -1,7 +1,7 @@
 {
   "name": "JC VIDEO PRO — Editor de video",
   "short_name": "JC Video Pro",
-  "description": "Editor de video profesional para Android y Web. Crea contenido para TikTok, YouTube, Instagram y más.",
+  "description": "Editor de video gratis en el navegador para TikTok, Reels, Shorts y YouTube.",
   "id": "jc-video-pro",
   "start_url": "./",
   "scope": "./",
@@ -10,7 +10,11 @@
   "background_color": "#06040e",
   "theme_color": "#0a0718",
   "lang": "es",
-  "categories": ["video", "productivity", "photo"],
+  "categories": [
+    "video",
+    "productivity",
+    "photo"
+  ],
   "icons": [
     {
       "src": "assets/icon-192.png",
@@ -40,13 +44,8 @@
   "shortcuts": [
     {
       "name": "Nuevo proyecto",
-      "url": "./index.html",
+      "url": "./",
       "description": "Abrir el editor de JC VIDEO PRO"
-    },
-    {
-      "name": "Panel de administración",
-      "url": "./admin.html",
-      "description": "Gestionar planes y estadísticas"
     }
   ]
 }
